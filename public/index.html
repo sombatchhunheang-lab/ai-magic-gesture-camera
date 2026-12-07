@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Magic Gesture Studio • សីល & វេទមន្ត</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="pulse-dot" id="statusDot"></span>
+        <div>
+          <h1>✨ AI MAGIC GESTURE STUDIO • សីល &amp; វេទមន្ត</h1>
+          <p class="subtitle" id="modelStatus">Initializing 2-Hand MediaPipe HandLandmarker...</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="no-capture-pill" title="Photo capture disabled">🚫 ហាមថត • Live Only</span>
+        <select id="cameraSelect" class="select-input" title="Select camera"></select>
+        <button id="toggleCameraBtn" class="btn btn-primary">Start Camera</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="stage-panel">
+        <div class="stage-wrapper" id="stageWrapper">
+          <video id="video" playsinline autoplay muted class="hidden-video"></video>
+          <canvas id="canvas" width="1280" height="720"></canvas>
+
+          <div class="empty-stage" id="emptyStage">
+            <div class="empty-icon">🪄</div>
+            <h2>សីល &amp; វេទមន្ត • ធ្វើបានគ្រប់ស្តាយ</h2>
+            <p>Click <strong>Start Camera</strong> to cast live mystic seals &amp; spells with 1 or 2 hands (no photos taken).</p>
+          </div>
+        </div>
+
+        <div class="status-strip">
+          <span><strong>STYLE:</strong> <em class="gold" id="styleLabel">យ័ន្តសម្រែករាជសី • SAK YANT</em></span>
+          <span><strong>YANT:</strong> <em class="gold" id="formLabel">🦁 សម្រែករាជសី ១ • RAJASI I</em></span>
+          <span><strong>SPELL:</strong> <em class="cyan" id="spellLabel">READY</em></span>
+          <span><strong>HANDS:</strong> <em class="green" id="handsLabel">0 / 2</em></span>
+          <span><strong>ZOOM:</strong> <em id="zoomLabel">1.0x</em></span>
+        </div>
+
+        <div class="controls-bar">
+          <div class="control-group">
+            <button id="nextStyleBtn" class="btn btn-accent" title="Shortcut: Space">
+              ✨ Next Style (Space)
+            </button>
+            <button id="nextFormBtn" class="btn" title="Shortcut: Q">
+              🦁 Next យ័ន្ត (Q)
+            </button>
+            <button id="fullscreenBtn" class="btn" title="Shortcut: F">⛶ Fullscreen</button>
+            <button id="toggleSidebarBtn" class="btn" title="Hide/Show Sidebar">◫ Wide View</button>
+            <button id="zoomOutBtn" class="btn" title="Shortcut: -">− Zoom</button>
+            <button id="zoomInBtn" class="btn" title="Shortcut: +">+ Zoom</button>
+            <button id="resetBtn" class="btn" title="Shortcut: R">↺ Reset (R)</button>
+          </div>
+          <div class="control-group toggles">
+            <label class="toggle-chip">
+              <input type="checkbox" id="dragonAuraToggle" checked />
+              <span>🐉 + Dragon</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="autoFormToggle" />
+              <span>🌀 Auto យ័ន្ត</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="autoStyleToggle" />
+              <span>🔄 Auto Styles</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="gestureZoomToggle" checked />
+              <span>✌️ Gesture Zoom</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="mirrorToggle" checked />
+              <span>Mirror</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="landmarksToggle" />
+              <span>Skeleton</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="card">
+          <h3>🎨 គ្រប់ស្តាយ • Magic Styles (Keys 1–8)</h3>
+          <div class="style-grid" id="styleGrid">
+            <button class="style-btn" data-style="yantra">
+              <span>🟡</span>
+              <div>
+                <strong>1. យ័ន្តសីលមាស</strong>
+                <small>Golden Yantra</small>
+              </div>
+            </button>
+            <button class="style-btn" data-style="inferno">
+              <span>🔥</span>
+              <div>
+                <strong>2. វេទមន្តភ្លើង</strong>
+                <small>Inferno Fire</small>
+              </div>
+            </button>
+            <button class="style-btn" data-style="storm">
+              <span>⚡</span>
+              <div>
+                <strong>3. រន្ទះ &amp; ទឹកកក</strong>
+                <small>Lightning &amp; Frost</small>
+              </div>
+            </button>
+            <button class="style-btn" data-style="cosmic">
+              <span>🌌</span>
+              <div>
+                <strong>4. អវកាសវេទមន្ត</strong>
+                <small>Cosmic Void</small>
+              </div>
+            </button>
+            <button class="style-btn" data-style="prism">
+              <span>🌈</span>
+              <div>
+                <strong>5. ពហុពណ៌គ្រប់ស្តាយ</strong>
+                <small>Prism All-Elements</small>
+              </div>
+            </button>
+            <button class="style-btn" data-style="khmer">
+              <span>☸️</span>
+              <div>
+                <strong>6. យ័ន្តខ្មែរ</strong>
+                <small>Khmer Sacred Yantra</small>
+              </div>
+            </button>
+            <button class="style-btn" data-style="beasts">
+              <span>🐉</span>
+              <div>
+                <strong>7. សីលនាគ &amp; សត្វ</strong>
+                <small>Dragon &amp; Mythical Beasts</small>
+              </div>
+            </button>
+            <button class="style-btn active" data-style="sakyant">
+              <span>🦁</span>
+              <div>
+                <strong>8. យ័ន្តសម្រែករាជសី</strong>
+                <small>Sak Yant Rajasi &amp; Tiger</small>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section class="card" id="formationsCard">
+          <h3>🦁 យ័ន្តសម្រែករាជសី (៨ ម៉ូដ) • Sak Yants (Q)</h3>
+          <div class="form-grid" id="formGrid">
+            <button class="form-btn active" data-form="rajasi_1">
+              <strong>🦁 សម្រែករាជសី ១</strong>
+              <small>Rajasi Lion + Flag</small>
+            </button>
+            <button class="form-btn" data-form="rajasi_left">
+              <strong>🦁 សម្រែករាជសី (ឆ្វេង)</strong>
+              <small>Rajasi Facing Left</small>
+            </button>
+            <button class="form-btn" data-form="rajasi_2">
+              <strong>🐉 រាជសី-នាគ ២</strong>
+              <small>Hand-Drawn Rajasi</small>
+            </button>
+            <button class="form-btn" data-form="dual_red">
+              <strong>🔥 យ័ន្តភ្លោះខ្មៅ-ក្រហម</strong>
+              <small>Twin Rajasi Red Ink</small>
+            </button>
+            <button class="form-btn" data-form="tiger_left_art">
+              <strong>🐯 ខ្លាសបែរឆ្វេង (សិល្បៈ)</strong>
+              <small>Tiger Yant Left</small>
+            </button>
+            <button class="form-btn" data-form="tiger_lookback">
+              <strong>🐯 ខ្លាសបែរឆ្វេង (ច្បាស់)</strong>
+              <small>Tiger Crisp Line</small>
+            </button>
+            <button class="form-btn" data-form="tiger_roar">
+              <strong>🐯 ខ្លាសបែរស្ដាំ</strong>
+              <small>Tiger Looking Right</small>
+            </button>
+            <button class="form-btn" data-form="tiger_arched">
+              <strong>☸️ ខ្លាសនមោពុទ្ធាយ</strong>
+              <small>Arched Tiger Yant</small>
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>🪄 គ្រប់កាយវិការ • All Hand Styles</h3>
+          <ul class="gesture-list" id="gestureList">
+            <li data-spell="WAND">
+              <span class="g-icon">☝️</span>
+              <div>
+                <strong>1 Finger • ព្រួញវេទមន្ត</strong>
+                <small>Arcane comet trail &amp; sparks</small>
+              </div>
+            </li>
+            <li data-spell="PORTAL">
+              <span class="g-icon">✌️</span>
+              <div>
+                <strong>2 Fingers • ច្រកទ្វារវេទមន្ត</strong>
+                <small>Spinning portal + optional zoom</small>
+              </div>
+            </li>
+            <li data-spell="TRIDENT">
+              <span class="g-icon">🤟</span>
+              <div>
+                <strong>3 Fingers • ត្រីសូល៍រន្ទះ</strong>
+                <small>Triple lightning arcs</small>
+              </div>
+            </li>
+            <li data-spell="SHIELD">
+              <span class="g-icon">🖖</span>
+              <div>
+                <strong>4 Fingers • រនាំងសីលការពារ</strong>
+                <small>Hexagonal magic barrier</small>
+              </div>
+            </li>
+            <li data-spell="SEAL">
+              <span class="g-icon">🖐️</span>
+              <div>
+                <strong>5 Fingers • យ័ន្តសីលធំ</strong>
+                <small>Grand spinning mandala seal</small>
+              </div>
+            </li>
+            <li data-spell="ORB">
+              <span class="g-icon">✊</span>
+              <div>
+                <strong>Closed Fist • បន្ទុះថាមពល</strong>
+                <small>Energy core orb</small>
+              </div>
+            </li>
+            <li data-spell="SWITCH">
+              <span class="g-icon">👍</span>
+              <div>
+                <strong>Thumbs Up • ប្ដូរស្តាយ</strong>
+                <small>Switch style (no photo taken)</small>
+              </div>
+            </li>
+            <li data-spell="DUAL">
+              <span class="g-icon">🙌</span>
+              <div>
+                <strong>2 Hands • ភ្ជាប់ថាមពល</strong>
+                <small>Dual-hand resonance beam</small>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
