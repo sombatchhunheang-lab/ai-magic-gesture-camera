@@ -267,6 +267,116 @@
     tr:nth-child(even) td {
       background: rgba(255, 255, 255, 0.03);
     }
+
+    .btn-cam {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .btn-cam:hover {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+    }
+
+    .btn-cam.live {
+      background: linear-gradient(135deg, #dc2626, #f97316);
+    }
+
+    .camera-panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .camera-panel.hidden {
+      display: none;
+    }
+
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 72vh;
+      background: #03060d;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid var(--wood);
+    }
+
+    .hidden-video {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #camCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .cam-controls {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .cam-status {
+      color: var(--chalk-cyan);
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    .cam-select, .cam-check {
+      background: #141b2e;
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .chalk-card {
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .chalk-card:hover {
+      border-color: rgba(253, 230, 138, 0.55);
+      background: rgba(0, 0, 0, 0.28);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(253, 230, 138, 0.55);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      z-index: 50;
+    }
+
+    .toast.hidden {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -284,6 +394,7 @@
       </div>
 
       <div class="btn-group">
+        <button id="cameraToggleBtn" class="btn btn-cam">📷 បើក Camera Animation</button>
         <button id="drawToggle" class="btn">✏️ សរសេរដីស (Off)</button>
         <button data-color="#f4f7f2" class="chalk-color selected" style="background:#f4f7f2" title="White Chalk"></button>
         <button data-color="#fde68a" class="chalk-color" style="background:#fde68a" title="Yellow Chalk"></button>
@@ -292,6 +403,34 @@
         <button id="clearBoard" class="btn">🧽 លុប</button>
       </div>
     </div>
+
+    <!-- Live Camera AR Math Animation Panel -->
+    <section id="cameraPanel" class="camera-panel hidden">
+      <div class="camera-stage" id="cameraStage">
+        <video id="camVideo" playsinline autoplay muted class="hidden-video"></video>
+        <canvas id="camCanvas" width="1280" height="720"></canvas>
+      </div>
+      <div class="cam-controls">
+        <div class="btn-group">
+          <button id="prevFormulaBtn" class="btn">⏮ មុន</button>
+          <button id="playPauseBtn" class="btn">⏸ ផ្អាក</button>
+          <button id="nextFormulaBtn" class="btn">⏭ បន្ទាប់</button>
+          <button id="camFullscreenBtn" class="btn">⛶ Fullscreen</button>
+        </div>
+        <span id="camFormulaStatus" class="cam-status">G4 • ប្រមាណវិធី (Arithmetic)</span>
+        <div class="btn-group">
+          <label class="cam-check">
+            <input type="checkbox" id="camMirrorToggle" checked />
+            <span>Mirror</span>
+          </label>
+          <select id="camSpeedSelect" class="cam-select" title="Animation Speed">
+            <option value="0.5">0.5x យឺត</option>
+            <option value="1" selected>1x ធម្មតា</option>
+            <option value="1.5">1.5x លឿន</option>
+          </select>
+        </div>
+      </div>
+    </section>
 
     <div class="chalkboard" id="boardWrap">
       <canvas id="chalkCanvas"></canvas>
@@ -538,6 +677,8 @@
     </div>
   </div>
 
+  <div id="toastEl" class="toast hidden"></div>
+
   <script>
     const tabs = document.querySelectorAll("#gradeTabs button[data-grade]");
     const sections = document.querySelectorAll(".grade-sec");
@@ -548,9 +689,32 @@
     const colorBtns = document.querySelectorAll(".chalk-color");
     const ctx = canvas.getContext("2d");
 
+    const cameraToggleBtn = document.getElementById("cameraToggleBtn");
+    const cameraPanel = document.getElementById("cameraPanel");
+    const cameraStage = document.getElementById("cameraStage");
+    const camVideo = document.getElementById("camVideo");
+    const camCanvas = document.getElementById("camCanvas");
+    const camCtx = camCanvas.getContext("2d");
+    const prevFormulaBtn = document.getElementById("prevFormulaBtn");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const nextFormulaBtn = document.getElementById("nextFormulaBtn");
+    const camFullscreenBtn = document.getElementById("camFullscreenBtn");
+    const camMirrorToggle = document.getElementById("camMirrorToggle");
+    const camSpeedSelect = document.getElementById("camSpeedSelect");
+    const camFormulaStatus = document.getElementById("camFormulaStatus");
+    const toastEl = document.getElementById("toastEl");
+
     let drawingEnabled = false;
     let isDrawing = false;
     let chalkColor = "#f4f7f2";
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2800);
+    }
 
     function resizeCanvas() {
       const rect = boardWrap.getBoundingClientRect();
@@ -570,6 +734,130 @@
     window.addEventListener("resize", resizeCanvas);
     setTimeout(resizeCanvas, 40);
 
+    // =====================================================
+    // GRADE 4-7 MATH FORMULAS DATASET FOR CAMERA ANIMATION
+    // =====================================================
+    const MATH_ANIM_ITEMS = [
+      // Grade 4
+      { grade: "g4", badge: "G4", title: "A. ប្រមាណវិធី (Arithmetic)", formula: "a + b = c   |   a − b = c", color: "#fde68a" },
+      { grade: "g4", badge: "G4", title: "A. ប្រមាណវិធី (Arithmetic)", formula: "a × b = c   |   a ÷ b = c", color: "#a5f3fc" },
+      { grade: "g4", badge: "G4", title: "B. ប្រភាគ (Fractions)", formula: "a/b + c/b = (a + c)/b   |   a/b − c/b = (a − c)/b", color: "#fde68a" },
+      { grade: "g4", badge: "G4", title: "B. ប្រភាគ (Fractions)", formula: "a/b × c/d = ac/bd   |   a/b ÷ c/d = ad/bc", color: "#fbcfe8" },
+      { grade: "g4", badge: "G4", title: "C. ទសភាគ (Decimals)", formula: "1/2 = 0.5   |   1/4 = 0.25   |   3/4 = 0.75", color: "#a5f3fc" },
+      { grade: "g4", badge: "G4", title: "D. រង្វាស់ (Measurement)", formula: "1 km = 1,000 m   |   1 m = 100 cm   |   1 cm = 10 mm", color: "#f4f7f2" },
+      { grade: "g4", badge: "G4", title: "D. រង្វាស់ (Measurement)", formula: "1 kg = 1,000 g   |   1 tonne = 1,000 kg   |   1 L = 1,000 mL", color: "#fde68a" },
+      { grade: "g4", badge: "G4", title: "E. ធរណីមាត្រ (Geometry) • ការ៉េ", formula: "A = a²   |   P = 4a", color: "#fbcfe8" },
+      { grade: "g4", badge: "G4", title: "E. ធរណីមាត្រ (Geometry) • ចតុកោណកែង", formula: "A = LW   |   P = 2(L + W)", color: "#a5f3fc" },
+
+      // Grade 5
+      { grade: "g5", badge: "G5", title: "A. ភាគរយ (Percentage)", formula: "Percentage = (Part / Total) × 100%", color: "#fde68a" },
+      { grade: "g5", badge: "G5", title: "A. ភាគរយ (Percentage)", formula: "Part = Total × (p / 100)", color: "#a5f3fc" },
+      { grade: "g5", badge: "G5", title: "B. សមាមាត្រ (Ratio)", formula: "a : b = a/b   |   a/b = c/d  ⇒  ad = bc", color: "#fbcfe8" },
+      { grade: "g5", badge: "G5", title: "C. មធ្យមភាគ (Mean)", formula: "Mean = ∑x / n", color: "#fde68a" },
+      { grade: "g5", badge: "G5", title: "D. ល្បឿន ចម្ងាយ ពេលវេលា", formula: "Speed = Distance / Time   |   Distance = Speed × Time", color: "#a5f3fc" },
+      { grade: "g5", badge: "G5", title: "D. ល្បឿន ចម្ងាយ ពេលវេលា", formula: "Time = Distance / Speed", color: "#f4f7f2" },
+      { grade: "g5", badge: "G5", title: "E. ផ្ទៃក្រឡា (Area) • ត្រីកោណ & ប្រលេឡូក្រាម", formula: "A = ½bh   |   A = bh", color: "#fde68a" },
+      { grade: "g5", badge: "G5", title: "E. ផ្ទៃក្រឡា (Area) • ត្រពេជ & រង្វង់", formula: "A = ½(a + b)h   |   A = πr²", color: "#fbcfe8" },
+      { grade: "g5", badge: "G5", title: "F. មាឌ (Volume)", formula: "V = Length × Width × Height   |   V_cube = a³", color: "#a5f3fc" },
+
+      // Grade 6
+      { grade: "g6", badge: "G6", title: "A. ចំនួនវិជ្ជមាន និងអវិជ្ជមាន", formula: "(+a) + (−b) = a − b   |   (−a) × (−b) = ab", color: "#fde68a" },
+      { grade: "g6", badge: "G6", title: "A. ចំនួនវិជ្ជមាន និងអវិជ្ជមាន", formula: "(−a) × (+b) = −ab", color: "#fbcfe8" },
+      { grade: "g6", badge: "G6", title: "B. ស្វ័យគុណ (Indices)", formula: "a² = a × a   |   a³ = a × a × a   |   a⁰ = 1", color: "#a5f3fc" },
+      { grade: "g6", badge: "G6", title: "B. ស្វ័យគុណ (Indices)", formula: "aᵐ × aⁿ = aᵐ⁺ⁿ   |   aᵐ ÷ aⁿ = aᵐ⁻ⁿ", color: "#fde68a" },
+      { grade: "g6", badge: "G6", title: "C. ឫសការេ (Square Root)", formula: "√a = b  (b² = a)   |   √144 = 12", color: "#f4f7f2" },
+      { grade: "g6", badge: "G6", title: "D. សមីការ (Equation)", formula: "ax + b = c   ⇒   x = (c − b)/a", color: "#a5f3fc" },
+      { grade: "g6", badge: "G6", title: "E. ស្ថិតិ (Statistics)", formula: "Mean = ∑x / n   |   Range = Max − Min", color: "#fde68a" },
+      { grade: "g6", badge: "G6", title: "F. មុំ (Angles)", formula: "បន្ទាត់ត្រង់ = 180°   |   ជុំវិញចំណុច = 360°   |   A+B+C = 180°", color: "#fbcfe8" },
+
+      // Grade 7
+      { grade: "g7", badge: "G7", title: "A. Algebra (ពិជគណិត)", formula: "ax + bx = (a + b)x   |   a(b + c) = ab + ac", color: "#fde68a" },
+      { grade: "g7", badge: "G7", title: "A. Algebra (ពិជគណិត)", formula: "(a + b)² = a² + 2ab + b²   |   (a − b)² = a² − 2ab + b²", color: "#a5f3fc" },
+      { grade: "g7", badge: "G7", title: "A. Algebra (ពិជគណិត)", formula: "a² − b² = (a − b)(a + b)", color: "#fbcfe8" },
+      { grade: "g7", badge: "G7", title: "B. Linear Equation & C. Inequalities", formula: "ax + b = c ⇒ x = (c − b)/a   |   x + 5 > 10 ⇒ x > 5", color: "#fde68a" },
+      { grade: "g7", badge: "G7", title: "D. Coordinate Geometry", formula: "m = (y₂ − y₁)/(x₂ − x₁)   |   d = √((x₂−x₁)² + (y₂−y₁)²)", color: "#a5f3fc" },
+      { grade: "g7", badge: "G7", title: "D. Coordinate Geometry • Midpoint", formula: "M = ( (x₁ + x₂)/2 , (y₁ + y₂)/2 )", color: "#f4f7f2" },
+      { grade: "g7", badge: "G7", title: "E. Probability", formula: "P(A) = n(A)/n(S)   |   P(A') = 1 − P(A)", color: "#fbcfe8" },
+      { grade: "g7", badge: "G7", title: "F. Financial Mathematics", formula: "Profit = SP − CP   |   Loss = CP − SP   |   Profit% = (Profit/CP)×100%", color: "#fde68a" },
+      { grade: "g7", badge: "G7", title: "F. Financial Mathematics", formula: "I = Prt   |   A = P(1 + rt)", color: "#a5f3fc" }
+    ];
+
+    const FLOATING_RUNES = [
+      "a + b = c", "a²", "πr²", "½bh", "∑x / n", "√a = b",
+      "A = LW", "P = 4a", "aᵐaⁿ = aᵐ⁺ⁿ", "I = Prt", "180°",
+      "360°", "ad = bc", "P(A) = n(A)/n(S)", "x = (c−b)/a",
+      "a²−b²", "(a+b)²", "V = LWH"
+    ];
+
+    let activeGradeFilter = "all";
+    let playlist = [...MATH_ANIM_ITEMS];
+    let animIndex = 0;
+    let animPaused = false;
+    let animSpeed = 1.0;
+    let formulaStartedAt = performance.now();
+
+    let camStream = null;
+    let camRunning = false;
+    let camRafId = null;
+
+    const floaters = FLOATING_RUNES.map((text, idx) => ({
+      text,
+      xFrac: ((idx * 19) % 92) / 100 + 0.04,
+      yFrac: ((idx * 29) % 72) / 100 + 0.06,
+      vx: (idx % 2 === 0 ? 1 : -1) * (0.012 + (idx % 5) * 0.004),
+      vy: -(0.014 + (idx % 4) * 0.005),
+      phase: idx * 0.7,
+      size: 16 + (idx % 4) * 4,
+      color: ["#f4f7f2", "#fde68a", "#a5f3fc", "#fbcfe8"][idx % 4]
+    }));
+
+    const sparkles = [];
+
+    function spawnSparkleBurst(cx, cy, count, color) {
+      for (let i = 0; i < count; i++) {
+        if (sparkles.length > 140) sparkles.shift();
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 0.8 + Math.random() * 3.2;
+        sparkles.push({
+          x: cx + (Math.random() - 0.5) * 160,
+          y: cy + (Math.random() - 0.5) * 40,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.5,
+          life: 1.0,
+          decay: 0.016 + Math.random() * 0.02,
+          size: 2 + Math.random() * 3.2,
+          color: color || "#fde68a"
+        });
+      }
+    }
+
+    function updatePlaylist(grade) {
+      activeGradeFilter = grade;
+      if (grade === "all" || grade === "summary") {
+        playlist = [...MATH_ANIM_ITEMS];
+      } else {
+        playlist = MATH_ANIM_ITEMS.filter((item) => item.grade === grade);
+      }
+      if (playlist.length === 0) playlist = [...MATH_ANIM_ITEMS];
+      animIndex = 0;
+      formulaStartedAt = performance.now();
+      updateCamStatus();
+    }
+
+    function updateCamStatus() {
+      const item = playlist[animIndex % playlist.length];
+      if (!item) return;
+      camFormulaStatus.textContent = `${item.badge} • ${item.title} (${animIndex + 1}/${playlist.length})`;
+    }
+
+    function stepFormula(delta) {
+      animIndex = (animIndex + delta + playlist.length) % playlist.length;
+      formulaStartedAt = performance.now();
+      updateCamStatus();
+      const item = playlist[animIndex];
+      spawnSparkleBurst(camCanvas.width * 0.5, camCanvas.height * 0.78, 26, item.color);
+    }
+
     tabs.forEach((btn) => {
       btn.addEventListener("click", () => {
         const g = btn.dataset.grade;
@@ -578,8 +866,320 @@
         sections.forEach((sec) => {
           sec.classList.toggle("hidden", g !== "all" && sec.dataset.section !== g);
         });
+        updatePlaylist(g);
         setTimeout(resizeCanvas, 20);
       });
+    });
+
+    // Click any chalk-card to spotlight its topic in Camera Animation
+    document.querySelectorAll(".chalk-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const titleEl = card.querySelector(".card-title");
+        const secEl = card.closest(".grade-sec");
+        const grade = secEl ? secEl.dataset.section : "all";
+        const cardTitle = titleEl ? titleEl.textContent.trim() : "";
+        let foundIdx = playlist.findIndex(
+          (item) => item.grade === grade && cardTitle && item.title.includes(cardTitle.split("•")[0].trim().slice(0, 8))
+        );
+        if (foundIdx === -1 && grade !== "all" && grade !== "summary") {
+          updatePlaylist("all");
+          tabs.forEach((b) => b.classList.toggle("active-tab", b.dataset.grade === "all"));
+          sections.forEach((sec) => sec.classList.remove("hidden"));
+          foundIdx = playlist.findIndex(
+            (item) => item.grade === grade && cardTitle && item.title.includes(cardTitle.split("•")[0].trim().slice(0, 8))
+          );
+        }
+        if (foundIdx !== -1) {
+          animIndex = foundIdx;
+          formulaStartedAt = performance.now();
+          updateCamStatus();
+          const item = playlist[animIndex];
+          if (camRunning) {
+            spawnSparkleBurst(camCanvas.width * 0.5, camCanvas.height * 0.78, 32, item.color);
+            cameraStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } else {
+            showToast(`ចុច 📷 បើក Camera Animation ដើម្បីមើល: ${item.formula}`);
+          }
+        }
+      });
+    });
+
+    function drawVideoCover(targetCtx, videoEl, w, h, mirrored) {
+      const vw = videoEl.videoWidth || 1280;
+      const vh = videoEl.videoHeight || 720;
+      const targetRatio = w / h;
+      const videoRatio = vw / vh;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (videoRatio > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
+      targetCtx.save();
+      if (mirrored) {
+        targetCtx.translate(w, 0);
+        targetCtx.scale(-1, 1);
+      }
+      targetCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, w, h);
+      targetCtx.restore();
+    }
+
+    function drawGeometricAccent(g, cx, cy, r, nowSec, color) {
+      g.save();
+      g.translate(cx, cy);
+      g.strokeStyle = color;
+      g.shadowBlur = 12;
+      g.shadowColor = color;
+      g.globalAlpha = 0.72;
+      g.lineWidth = 2;
+
+      // Outer circle
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.stroke();
+
+      // Rotating triangle
+      g.rotate(nowSec * 0.8);
+      g.beginPath();
+      for (let i = 0; i <= 3; i++) {
+        const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
+        const px = Math.cos(a) * (r * 0.86);
+        const py = Math.sin(a) * (r * 0.86);
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.stroke();
+
+      // Counter-rotating square
+      g.rotate(-nowSec * 1.4);
+      const sq = r * 0.56;
+      g.strokeRect(-sq / 2, -sq / 2, sq, sq);
+      g.restore();
+    }
+
+    function renderCameraFrame(nowMs) {
+      if (!camRunning) return;
+      const w = camCanvas.width;
+      const h = camCanvas.height;
+      const nowSec = nowMs * 0.001;
+      const durationMs = 3500 / animSpeed;
+
+      if (!animPaused && nowMs - formulaStartedAt >= durationMs) {
+        stepFormula(1);
+      }
+
+      if (camVideo.readyState >= 2) {
+        drawVideoCover(camCtx, camVideo, w, h, camMirrorToggle.checked);
+      } else {
+        camCtx.fillStyle = "#0e3322";
+        camCtx.fillRect(0, 0, w, h);
+      }
+
+      // Subtle dark chalkboard vignette so chalk formulas pop clearly
+      const vig = camCtx.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, w * 0.7);
+      vig.addColorStop(0, "rgba(10, 38, 25, 0.08)");
+      vig.addColorStop(1, "rgba(7, 15, 18, 0.45)");
+      camCtx.fillStyle = vig;
+      camCtx.fillRect(0, 0, w, h);
+
+      // 1. Floating drifting math aura formulas
+      camCtx.save();
+      camCtx.textAlign = "center";
+      camCtx.textBaseline = "middle";
+      for (const fl of floaters) {
+        fl.xFrac += fl.vx * 0.004 * animSpeed;
+        fl.yFrac += fl.vy * 0.004 * animSpeed;
+        if (fl.yFrac < 0.04) fl.yFrac = 0.72;
+        if (fl.xFrac < 0.04) fl.xFrac = 0.96;
+        if (fl.xFrac > 0.96) fl.xFrac = 0.04;
+
+        const px = fl.xFrac * w + Math.sin(nowSec * 1.3 + fl.phase) * 14;
+        const py = fl.yFrac * h + Math.cos(nowSec * 1.1 + fl.phase) * 10;
+        const alpha = 0.32 + 0.18 * Math.sin(nowSec * 1.8 + fl.phase);
+
+        camCtx.save();
+        camCtx.translate(px, py);
+        camCtx.rotate(Math.sin(nowSec * 0.7 + fl.phase) * 0.08);
+        camCtx.globalAlpha = alpha;
+        camCtx.fillStyle = fl.color;
+        camCtx.shadowBlur = 10;
+        camCtx.shadowColor = fl.color;
+        camCtx.font = `bold ${fl.size}px ui-monospace, Consolas, "Khmer OS Battambang", monospace`;
+        camCtx.fillText(fl.text, 0, 0);
+        camCtx.restore();
+      }
+      camCtx.restore();
+
+      // 2. Ambient rising chalk sparkles
+      if (Math.random() < 0.28) {
+        const cur = playlist[animIndex % playlist.length];
+        sparkles.push({
+          x: Math.random() * w,
+          y: h - 20,
+          vx: (Math.random() - 0.5) * 0.9,
+          vy: -(0.7 + Math.random() * 1.4),
+          life: 0.9,
+          decay: 0.012,
+          size: 1.8 + Math.random() * 2.2,
+          color: cur ? cur.color : "#fde68a"
+        });
+      }
+
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const s = sparkles[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.life -= s.decay;
+        if (s.life <= 0) {
+          sparkles.splice(i, 1);
+          continue;
+        }
+        camCtx.save();
+        camCtx.globalAlpha = Math.max(0, s.life);
+        camCtx.fillStyle = s.color;
+        camCtx.shadowBlur = 10;
+        camCtx.shadowColor = s.color;
+        camCtx.beginPath();
+        camCtx.arc(s.x, s.y, s.size * s.life, 0, Math.PI * 2);
+        camCtx.fill();
+        camCtx.restore();
+      }
+
+      // 3. Lower-center Spotlight Formula Ribbon with Fade + Slide + Progressive Reveal
+      const item = playlist[animIndex % playlist.length];
+      if (item) {
+        const elapsed = Math.max(0, nowMs - formulaStartedAt);
+        const progress = animPaused ? 1 : Math.min(1, elapsed / durationMs);
+        const enterT = Math.min(1, elapsed / 420);
+        const easeOut = 1 - Math.pow(1 - enterT, 3);
+        const slideY = (1 - easeOut) * 24;
+
+        const boxW = Math.min(w - 64, 920);
+        const boxH = 148;
+        const boxX = (w - boxW) / 2;
+        const boxY = h - boxH - 28 + slideY;
+
+        camCtx.save();
+        camCtx.globalAlpha = 0.92 * easeOut;
+
+        // Chalkboard ribbon background
+        camCtx.fillStyle = "rgba(11, 44, 29, 0.84)";
+        camCtx.strokeStyle = "#6b4423";
+        camCtx.lineWidth = 5;
+        camCtx.beginPath();
+        camCtx.roundRect(boxX, boxY, boxW, boxH, 14);
+        camCtx.fill();
+        camCtx.stroke();
+
+        // Subtle inner chalk border
+        camCtx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        camCtx.lineWidth = 1.5;
+        camCtx.beginPath();
+        camCtx.roundRect(boxX + 6, boxY + 6, boxW - 12, boxH - 12, 10);
+        camCtx.stroke();
+
+        // Animated geometric chalk symbol on the left
+        drawGeometricAccent(camCtx, boxX + 64, boxY + boxH / 2, 34, nowSec, item.color);
+
+        // Grade badge
+        camCtx.fillStyle = item.color;
+        camCtx.font = 'bold 16px ui-monospace, Consolas, sans-serif';
+        camCtx.textAlign = "left";
+        camCtx.textBaseline = "middle";
+        camCtx.fillText(`[ ${item.badge} ]  ${item.title}`, boxX + 120, boxY + 38);
+
+        // Progressive chalk writing reveal of the formula
+        const revealFrac = Math.min(1, elapsed / 650);
+        const visibleChars = Math.max(1, Math.ceil(item.formula.length * revealFrac));
+        const shownFormula = item.formula.slice(0, visibleChars);
+
+        camCtx.fillStyle = "#f4f7f2";
+        camCtx.shadowBlur = 12;
+        camCtx.shadowColor = item.color;
+        const fontSize = item.formula.length > 44 ? 26 : 34;
+        camCtx.font = `bold ${fontSize}px ui-monospace, Consolas, "Khmer OS Battambang", monospace`;
+        camCtx.fillText(shownFormula, boxX + 120, boxY + 88, boxW - 145);
+
+        // Progress bar at bottom of ribbon
+        camCtx.shadowBlur = 0;
+        camCtx.fillStyle = "rgba(255, 255, 255, 0.16)";
+        camCtx.fillRect(boxX + 20, boxY + boxH - 14, boxW - 40, 4);
+        camCtx.fillStyle = item.color;
+        camCtx.fillRect(boxX + 20, boxY + boxH - 14, (boxW - 40) * progress, 4);
+
+        camCtx.restore();
+      }
+
+      camRafId = requestAnimationFrame(renderCameraFrame);
+    }
+
+    async function startCameraAnimation() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        showToast("Browser មិនគាំទ្រ Camera (getUserMedia)");
+        return;
+      }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        camVideo.srcObject = camStream;
+        await camVideo.play();
+        camRunning = true;
+        animPaused = false;
+        playPauseBtn.textContent = "⏸ ផ្អាក";
+        cameraPanel.classList.remove("hidden");
+        cameraToggleBtn.textContent = "⏹ បិទ Camera";
+        cameraToggleBtn.classList.add("live");
+        formulaStartedAt = performance.now();
+        updateCamStatus();
+        spawnSparkleBurst(camCanvas.width * 0.5, camCanvas.height * 0.78, 28, playlist[animIndex]?.color);
+        camRafId = requestAnimationFrame(renderCameraFrame);
+      } catch (err) {
+        console.error(err);
+        showToast(`Camera error: ${err.message}`);
+      }
+    }
+
+    function stopCameraAnimation() {
+      camRunning = false;
+      cancelAnimationFrame(camRafId);
+      if (camStream) {
+        camStream.getTracks().forEach((t) => t.stop());
+        camStream = null;
+      }
+      camVideo.srcObject = null;
+      cameraPanel.classList.add("hidden");
+      cameraToggleBtn.textContent = "📷 បើក Camera Animation";
+      cameraToggleBtn.classList.remove("live");
+    }
+
+    cameraToggleBtn.addEventListener("click", () => {
+      if (camRunning) stopCameraAnimation();
+      else startCameraAnimation();
+    });
+
+    prevFormulaBtn.addEventListener("click", () => stepFormula(-1));
+    nextFormulaBtn.addEventListener("click", () => stepFormula(1));
+
+    playPauseBtn.addEventListener("click", () => {
+      animPaused = !animPaused;
+      playPauseBtn.textContent = animPaused ? "▶ បន្ត" : "⏸ ផ្អាក";
+      if (!animPaused) formulaStartedAt = performance.now();
+    });
+
+    camSpeedSelect.addEventListener("change", () => {
+      animSpeed = Number(camSpeedSelect.value) || 1.0;
+    });
+
+    camFullscreenBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        cameraStage.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.();
+      }
     });
 
     drawToggle.addEventListener("click", () => {
@@ -641,6 +1241,8 @@
     canvas.addEventListener("touchstart", startDraw, { passive: false });
     canvas.addEventListener("touchmove", moveDraw, { passive: false });
     window.addEventListener("touchend", endDraw);
+
+    updateCamStatus();
   </script>
 </body>
 </html>
