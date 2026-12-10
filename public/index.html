@@ -450,6 +450,16 @@
     .sym-btn:hover {
       background: #23304f;
     }
+
+    .hand-badge {
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--chalk-cyan);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -493,6 +503,8 @@
         </div>
         <span id="camFormulaStatus" class="cam-status">G4 • ប្រមាណវិធី (Arithmetic)</span>
         <div class="cam-draw-controls">
+          <button id="handDrawToggleBtn" class="btn draw-active">☝️ ដៃគូស (On)</button>
+          <span id="handGestureStatus" class="hand-badge">⏳ កំពុងផ្ទុក AI ដៃ...</span>
           <button id="camDrawToggleBtn" class="btn">✏️ គូសលើ Camera (Off)</button>
           <button data-color="#f4f7f2" class="cam-chalk-color selected" style="background:#f4f7f2" title="White Chalk"></button>
           <button data-color="#fde68a" class="cam-chalk-color" style="background:#fde68a" title="Yellow Chalk"></button>
@@ -780,7 +792,7 @@
 
   <div id="toastEl" class="toast hidden"></div>
 
-  <script>
+  <script type="module">
     const tabs = document.querySelectorAll("#gradeTabs button[data-grade]");
     const sections = document.querySelectorAll(".grade-sec");
     const canvas = document.getElementById("chalkCanvas");
@@ -805,6 +817,8 @@
     const camMirrorToggle = document.getElementById("camMirrorToggle");
     const camSpeedSelect = document.getElementById("camSpeedSelect");
     const camFormulaStatus = document.getElementById("camFormulaStatus");
+    const handDrawToggleBtn = document.getElementById("handDrawToggleBtn");
+    const handGestureStatus = document.getElementById("handGestureStatus");
     const camDrawToggleBtn = document.getElementById("camDrawToggleBtn");
     const camChalkColorBtns = document.querySelectorAll(".cam-chalk-color");
     const camUndoBtn = document.getElementById("camUndoBtn");
@@ -909,6 +923,210 @@
     let camStream = null;
     let camRunning = false;
     let camRafId = null;
+
+    // MediaPipe Hand-Tracking Air Drawing State
+    let handLandmarker = null;
+    let handTrackerLoading = false;
+    let handDrawEnabled = true;
+    let lastHandVideoTime = -1;
+    let handActiveStroke = null;
+    let smoothTip = null;
+    let palmHoldStartAt = 0;
+
+    async function initHandTracker() {
+      if (handLandmarker || handTrackerLoading) return;
+      handTrackerLoading = true;
+      handGestureStatus.textContent = "⏳ កំពុងផ្ទុក AI ដៃ...";
+      try {
+        const visionMod = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs");
+        const { FilesetResolver, HandLandmarker } = visionMod;
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
+        );
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 1,
+          minHandDetectionConfidence: 0.65,
+          minHandPresenceConfidence: 0.65,
+          minTrackingConfidence: 0.65
+        });
+        handGestureStatus.textContent = handDrawEnabled
+          ? "បង្ហាញម្រាមដៃ ☝️ ដើម្បីគូស"
+          : "☝️ ដៃគូស (Off)";
+      } catch (err) {
+        console.error(err);
+        handGestureStatus.textContent = "⚠️ AI ដៃមិនដំណើរការ (ប្រើ Mouse/Touch)";
+      } finally {
+        handTrackerLoading = false;
+      }
+    }
+
+    function mapLandmarkToCanvas(pt, w, h, mirrored) {
+      const vw = camVideo.videoWidth || 1280;
+      const vh = camVideo.videoHeight || 720;
+      const targetRatio = w / h;
+      const videoRatio = vw / vh;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (videoRatio > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
+      const vx = pt.x * vw;
+      const vy = pt.y * vh;
+      let nx = (vx - sx) / sw;
+      const ny = (vy - sy) / sh;
+      if (mirrored) nx = 1 - nx;
+      return {
+        x: Math.max(0, Math.min(w, nx * w)),
+        y: Math.max(0, Math.min(h, ny * h)),
+        nx: Math.max(0, Math.min(1, nx)),
+        ny: Math.max(0, Math.min(1, ny))
+      };
+    }
+
+    function endHandStroke() {
+      handActiveStroke = null;
+      smoothTip = null;
+    }
+
+    function processHandAirDrawing(nowMs, w, h) {
+      if (!handDrawEnabled) {
+        endHandStroke();
+        palmHoldStartAt = 0;
+        return;
+      }
+      if (!handLandmarker || camVideo.readyState < 2) return;
+      if (camVideo.currentTime === lastHandVideoTime) return;
+      lastHandVideoTime = camVideo.currentTime;
+
+      const result = handLandmarker.detectForVideo(camVideo, nowMs);
+      const lm = result.landmarks && result.landmarks[0];
+      if (!lm) {
+        endHandStroke();
+        palmHoldStartAt = 0;
+        handGestureStatus.textContent = "បង្ហាញម្រាមដៃ ☝️ ដើម្បីគូស";
+        return;
+      }
+
+      const indexUp = lm[8].y < lm[6].y;
+      const middleUp = lm[12].y < lm[10].y;
+      const ringUp = lm[16].y < lm[14].y;
+      const pinkyUp = lm[20].y < lm[18].y;
+      const palmDistThumb = Math.hypot(lm[4].x - lm[17].x, lm[4].y - lm[17].y);
+      const palmWidth = Math.hypot(lm[5].x - lm[17].x, lm[5].y - lm[17].y);
+      const thumbExtended = palmDistThumb > palmWidth * 1.15;
+
+      const isDrawPose = indexUp && !middleUp && !ringUp && !pinkyUp;
+      const isOpenPalm = indexUp && middleUp && ringUp && pinkyUp && thumbExtended;
+
+      const rawTip = mapLandmarkToCanvas(lm[8], w, h, camMirrorToggle.checked);
+      const drawW = camDrawCanvas.width || w;
+      const drawH = camDrawCanvas.height || h;
+
+      if (isDrawPose) {
+        palmHoldStartAt = 0;
+        handGestureStatus.textContent = "☝️ កំពុងគូស";
+
+        if (!smoothTip) {
+          smoothTip = { x: rawTip.x, y: rawTip.y, nx: rawTip.nx, ny: rawTip.ny };
+        } else {
+          const alpha = 0.45;
+          smoothTip = {
+            x: smoothTip.x + (rawTip.x - smoothTip.x) * alpha,
+            y: smoothTip.y + (rawTip.y - smoothTip.y) * alpha,
+            nx: smoothTip.nx + (rawTip.nx - smoothTip.nx) * alpha,
+            ny: smoothTip.ny + (rawTip.ny - smoothTip.ny) * alpha
+          };
+        }
+
+        const prevPt = handActiveStroke && handActiveStroke.points[handActiveStroke.points.length - 1];
+        if (!handActiveStroke) {
+          handActiveStroke = { color: camChalkColor, points: [{ nx: smoothTip.nx, ny: smoothTip.ny }] };
+          camStrokes.push(handActiveStroke);
+        } else {
+          handActiveStroke.points.push({ nx: smoothTip.nx, ny: smoothTip.ny });
+          if (prevPt) {
+            camDrawCtx.save();
+            camDrawCtx.beginPath();
+            camDrawCtx.moveTo(prevPt.nx * drawW, prevPt.ny * drawH);
+            camDrawCtx.lineTo(smoothTip.nx * drawW, smoothTip.ny * drawH);
+            camDrawCtx.strokeStyle = camChalkColor;
+            camDrawCtx.lineWidth = 3.6;
+            camDrawCtx.lineCap = "round";
+            camDrawCtx.lineJoin = "round";
+            camDrawCtx.shadowBlur = 6;
+            camDrawCtx.shadowColor = camChalkColor;
+            camDrawCtx.stroke();
+            camDrawCtx.restore();
+          }
+        }
+
+        // Bright glowing chalk dot at fingertip on camCanvas
+        camCtx.save();
+        camCtx.fillStyle = camChalkColor;
+        camCtx.shadowBlur = 14;
+        camCtx.shadowColor = camChalkColor;
+        camCtx.beginPath();
+        camCtx.arc(smoothTip.x, smoothTip.y, 7, 0, Math.PI * 2);
+        camCtx.fill();
+        camCtx.restore();
+      } else if (isOpenPalm) {
+        endHandStroke();
+        handGestureStatus.textContent = "🖐️ សង្កត់ ១.២វិ ដើម្បីលុប";
+        if (!palmHoldStartAt) palmHoldStartAt = nowMs;
+        const holdElapsed = nowMs - palmHoldStartAt;
+        const holdFrac = Math.min(1, holdElapsed / 1200);
+        const palmPt = mapLandmarkToCanvas(lm[9], w, h, camMirrorToggle.checked);
+
+        // Draw circular progress ring around palm
+        camCtx.save();
+        camCtx.strokeStyle = "rgba(248, 113, 113, 0.35)";
+        camCtx.lineWidth = 5;
+        camCtx.beginPath();
+        camCtx.arc(palmPt.x, palmPt.y, 34, 0, Math.PI * 2);
+        camCtx.stroke();
+
+        camCtx.strokeStyle = "#f87171";
+        camCtx.shadowBlur = 12;
+        camCtx.shadowColor = "#f87171";
+        camCtx.lineWidth = 5;
+        camCtx.beginPath();
+        camCtx.arc(palmPt.x, palmPt.y, 34, -Math.PI / 2, -Math.PI / 2 + holdFrac * Math.PI * 2);
+        camCtx.stroke();
+        camCtx.restore();
+
+        if (holdElapsed >= 1200) {
+          camStrokes.length = 0;
+          redrawCamStrokes();
+          spawnSparkleBurst(palmPt.x, palmPt.y, 30, "#f87171");
+          showToast("🧽 បានលុបគំនូសដោយបាតដៃ!");
+          palmHoldStartAt = 0;
+        }
+      } else {
+        endHandStroke();
+        palmHoldStartAt = 0;
+        handGestureStatus.textContent = "✌️ លើកដីស (កំពុងតម្រង់)";
+
+        // Hollow glowing chalk aiming cursor ring
+        camCtx.save();
+        camCtx.strokeStyle = camChalkColor;
+        camCtx.shadowBlur = 10;
+        camCtx.shadowColor = camChalkColor;
+        camCtx.lineWidth = 2.5;
+        camCtx.beginPath();
+        camCtx.arc(rawTip.x, rawTip.y, 9, 0, Math.PI * 2);
+        camCtx.stroke();
+        camCtx.restore();
+      }
+    }
 
     const floaters = FLOATING_RUNES.map((text, idx) => ({
       text,
@@ -1222,6 +1440,9 @@
         camCtx.restore();
       }
 
+      // 4. MediaPipe Hand-Tracking Air Drawing
+      processHandAirDrawing(nowMs, w, h);
+
       camRafId = requestAnimationFrame(renderCameraFrame);
     }
 
@@ -1246,6 +1467,7 @@
         formulaStartedAt = performance.now();
         updateCamStatus();
         setTimeout(resizeCamDrawCanvas, 30);
+        initHandTracker();
         spawnSparkleBurst(camCanvas.width * 0.5, camCanvas.height * 0.78, 28, playlist[animIndex]?.color);
         camRafId = requestAnimationFrame(renderCameraFrame);
       } catch (err) {
@@ -1257,6 +1479,9 @@
     function stopCameraAnimation() {
       camRunning = false;
       cancelAnimationFrame(camRafId);
+      endHandStroke();
+      palmHoldStartAt = 0;
+      lastHandVideoTime = -1;
       if (camStream) {
         camStream.getTracks().forEach((t) => t.stop());
         camStream = null;
@@ -1345,6 +1570,19 @@
       camDrawCanvas.style.cursor = camDrawEnabled ? "crosshair" : "default";
       camDrawToggleBtn.textContent = camDrawEnabled ? "✏️ គូសលើ Camera (On)" : "✏️ គូសលើ Camera (Off)";
       camDrawToggleBtn.classList.toggle("draw-active", camDrawEnabled);
+    });
+
+    handDrawToggleBtn.addEventListener("click", () => {
+      handDrawEnabled = !handDrawEnabled;
+      if (!handDrawEnabled) {
+        endHandStroke();
+        palmHoldStartAt = 0;
+      }
+      handDrawToggleBtn.textContent = handDrawEnabled ? "☝️ ដៃគូស (On)" : "☝️ ដៃគូស (Off)";
+      handDrawToggleBtn.classList.toggle("draw-active", handDrawEnabled);
+      handGestureStatus.textContent = handDrawEnabled
+        ? (handLandmarker ? "បង្ហាញម្រាមដៃ ☝️ ដើម្បីគូស" : "⏳ កំពុងផ្ទុក AI ដៃ...")
+        : "☝️ ដៃគូស (Off)";
     });
 
     camChalkColorBtns.forEach((btn) => {
