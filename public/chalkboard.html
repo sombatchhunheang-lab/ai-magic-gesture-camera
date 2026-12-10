@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ក្ដាខៀន Digital • Grade 4–7 Math</title>
+  <style>
+    :root {
+      --bg: #070913;
+      --panel: #101626;
+      --panel-border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --wood: #6b4423;
+      --chalk-white: #f4f7f2;
+      --chalk-yellow: #fde68a;
+      --chalk-cyan: #a5f3fc;
+      --chalk-pink: #fbcfe8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px 18px 24px;
+      background: radial-gradient(circle at top right, #1b1736 0%, var(--bg) 58%);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", "Khmer OS Battambang", "Noto Sans Khmer", system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: #1a233a;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .btn.active-tab {
+      background: #174c33;
+      color: var(--chalk-yellow);
+      border-color: var(--wood);
+    }
+
+    .btn.draw-active {
+      background: #174c33;
+      color: var(--chalk-yellow);
+      border-color: #fde68a;
+    }
+
+    .chalk-color {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .chalk-color.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+    }
+
+    .chalkboard {
+      position: relative;
+      background: radial-gradient(circle at 30% 25%, #174c33 0%, #0e3322 70%, #0a2619 100%);
+      border: 10px solid var(--wood);
+      box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.55), 0 12px 28px rgba(0, 0, 0, 0.4);
+      border-radius: 12px;
+      padding: 20px;
+      overflow: hidden;
+    }
+
+    #chalkCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .board-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Khmer OS Battambang", monospace;
+      font-size: 14px;
+    }
+
+    .grade-sec.hidden {
+      display: none;
+    }
+
+    .sec-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+
+    .sec-header h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 720px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .chalk-card {
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    .card-title {
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .chalk-text {
+      color: var(--chalk-white);
+      text-shadow: 0 0 2px rgba(255, 255, 255, 0.35);
+      line-height: 1.7;
+    }
+
+    .chalk-yellow {
+      color: var(--chalk-yellow);
+      text-shadow: 0 0 2px rgba(253, 230, 138, 0.35);
+    }
+
+    .chalk-cyan {
+      color: var(--chalk-cyan);
+      text-shadow: 0 0 2px rgba(165, 243, 252, 0.35);
+    }
+
+    .chalk-pink {
+      color: var(--chalk-pink);
+      text-shadow: 0 0 2px rgba(251, 207, 232, 0.35);
+    }
+
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      font-size: 0.92em;
+      line-height: 1.15;
+    }
+
+    .frac .num {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 4px 1px;
+    }
+
+    .frac .den {
+      padding: 1px 4px 0;
+    }
+
+    .sqrt {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .sqrt-body {
+      border-top: 1.5px solid currentColor;
+      padding: 0 4px;
+      margin-left: 1px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      color: var(--chalk-white);
+      font-size: 13.5px;
+    }
+
+    th, td {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 7px 10px;
+      text-align: left;
+    }
+
+    th {
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--chalk-yellow);
+    }
+
+    tr:nth-child(even) td {
+      background: rgba(255, 255, 255, 0.03);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="toolbar">
+      <div class="btn-group" id="gradeTabs">
+        <a href="/" class="btn">← AI Magic Gesture Studio</a>
+        <button data-grade="g4" class="btn active-tab">ថ្នាក់ទី៤ (G4)</button>
+        <button data-grade="g5" class="btn">ថ្នាក់ទី៥ (G5)</button>
+        <button data-grade="g6" class="btn">ថ្នាក់ទី៦ (G6)</button>
+        <button data-grade="g7" class="btn">ថ្នាក់ទី៧ (G7)</button>
+        <button data-grade="summary" class="btn">តារាងសង្ខេប (22)</button>
+        <button data-grade="all" class="btn">ទាំងអស់ (All)</button>
+      </div>
+
+      <div class="btn-group">
+        <button id="drawToggle" class="btn">✏️ សរសេរដីស (Off)</button>
+        <button data-color="#f4f7f2" class="chalk-color selected" style="background:#f4f7f2" title="White Chalk"></button>
+        <button data-color="#fde68a" class="chalk-color" style="background:#fde68a" title="Yellow Chalk"></button>
+        <button data-color="#a5f3fc" class="chalk-color" style="background:#a5f3fc" title="Cyan Chalk"></button>
+        <button data-color="#fbcfe8" class="chalk-color" style="background:#fbcfe8" title="Pink Chalk"></button>
+        <button id="clearBoard" class="btn">🧽 លុប</button>
+      </div>
+    </div>
+
+    <div class="chalkboard" id="boardWrap">
+      <canvas id="chalkCanvas"></canvas>
+
+      <div class="board-content" id="boardContent">
+        <!-- Grade 4 -->
+        <section data-section="g4" class="grade-sec">
+          <div class="sec-header">
+            <h2 class="chalk-yellow">១. ថ្នាក់ទី៤ — Grade 4</h2>
+            <span class="chalk-cyan">ក្ដាខៀន Digital</span>
+          </div>
+          <div class="grid-2">
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">A. ប្រមាណវិធី (Arithmetic)</div>
+              <div class="chalk-text">
+                <div>a + b = c</div>
+                <div>a − b = c</div>
+                <div>a × b = c</div>
+                <div>a ÷ b = c</div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">B. ប្រភាគ (Fractions)</div>
+              <div class="chalk-text">
+                <div><span class="frac"><span class="num">a</span><span class="den">b</span></span> + <span class="frac"><span class="num">c</span><span class="den">b</span></span> = <span class="frac"><span class="num">a + c</span><span class="den">b</span></span></div>
+                <div><span class="frac"><span class="num">a</span><span class="den">b</span></span> − <span class="frac"><span class="num">c</span><span class="den">b</span></span> = <span class="frac"><span class="num">a − c</span><span class="den">b</span></span></div>
+                <div><span class="frac"><span class="num">a</span><span class="den">b</span></span> × <span class="frac"><span class="num">c</span><span class="den">d</span></span> = <span class="frac"><span class="num">ac</span><span class="den">bd</span></span></div>
+                <div><span class="frac"><span class="num">a</span><span class="den">b</span></span> ÷ <span class="frac"><span class="num">c</span><span class="den">d</span></span> = <span class="frac"><span class="num">ad</span><span class="den">bc</span></span></div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">C. ទសភាគ (Decimals)</div>
+              <div class="chalk-text">
+                <div><span class="frac"><span class="num">1</span><span class="den">2</span></span> = 0.5</div>
+                <div><span class="frac"><span class="num">1</span><span class="den">4</span></span> = 0.25</div>
+                <div><span class="frac"><span class="num">3</span><span class="den">4</span></span> = 0.75</div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">E. ធរណីមាត្រ (Geometry)</div>
+              <div class="chalk-text">
+                <div><span class="chalk-pink">ការ៉េ:</span> A = a² , P = 4a</div>
+                <div><span class="chalk-pink">ចតុកោណកែង:</span> A = LW , P = 2(L + W)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chalk-card" style="margin-top:12px;">
+            <div class="card-title chalk-cyan">D. រង្វាស់ (Measurement)</div>
+            <div class="chalk-text grid-4">
+              <div>1 km = 1,000 m</div>
+              <div>1 m = 100 cm</div>
+              <div>1 cm = 10 mm</div>
+              <div>1 kg = 1,000 g</div>
+              <div>1 tonne = 1,000 kg</div>
+              <div>1 L = 1,000 mL</div>
+              <div>1 hour = 60 minutes</div>
+              <div>1 minute = 60 seconds</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Grade 5 -->
+        <section data-section="g5" class="grade-sec hidden">
+          <div class="sec-header">
+            <h2 class="chalk-yellow">២. ថ្នាក់ទី៥ — Grade 5</h2>
+            <span class="chalk-cyan">ក្ដាខៀន Digital</span>
+          </div>
+          <div class="grid-2">
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">A. ភាគរយ (Percentage)</div>
+              <div class="chalk-text">
+                <div>Percentage = <span class="frac"><span class="num">Part</span><span class="den">Total</span></span> × 100%</div>
+                <div>Part = Total × <span class="frac"><span class="num">p</span><span class="den">100</span></span></div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">B. សមាមាត្រ (Ratio) &amp; C. មធ្យមភាគ (Mean)</div>
+              <div class="chalk-text">
+                <div>a : b = <span class="frac"><span class="num">a</span><span class="den">b</span></span></div>
+                <div><span class="frac"><span class="num">a</span><span class="den">b</span></span> = <span class="frac"><span class="num">c</span><span class="den">d</span></span> ⇒ ad = bc</div>
+                <div>Mean = <span class="frac"><span class="num">∑x</span><span class="den">n</span></span></div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">D. ល្បឿន ចម្ងាយ ពេលវេលា</div>
+              <div class="chalk-text">
+                <div>Speed = <span class="frac"><span class="num">Distance</span><span class="den">Time</span></span></div>
+                <div>Distance = Speed × Time</div>
+                <div>Time = <span class="frac"><span class="num">Distance</span><span class="den">Speed</span></span></div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">E. ផ្ទៃក្រឡា (Area) &amp; F. មាឌ (Volume)</div>
+              <div class="chalk-text">
+                <div><span class="chalk-pink">ត្រីកោណ:</span> A = <span class="frac"><span class="num">1</span><span class="den">2</span></span>bh &nbsp;|&nbsp; <span class="chalk-pink">ប្រលេឡូក្រាម:</span> A = bh</div>
+                <div><span class="chalk-pink">ត្រពេជ:</span> A = <span class="frac"><span class="num">1</span><span class="den">2</span></span>(a + b)h &nbsp;|&nbsp; <span class="chalk-pink">រង្វង់:</span> A = πr²</div>
+                <div><span class="chalk-pink">មាឌ:</span> V = Length × Width × Height , V<sub>cube</sub> = a³</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Grade 6 -->
+        <section data-section="g6" class="grade-sec hidden">
+          <div class="sec-header">
+            <h2 class="chalk-yellow">៣. ថ្នាក់ទី៦ — Grade 6</h2>
+            <span class="chalk-cyan">ក្ដាខៀន Digital</span>
+          </div>
+          <div class="grid-2">
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">A. ចំនួនវិជ្ជមាន និងអវិជ្ជមាន</div>
+              <div class="chalk-text">
+                <div>(+a) + (−b) = a − b</div>
+                <div>(−a) × (−b) = ab</div>
+                <div>(−a) × (+b) = −ab</div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">B. ស្វ័យគុណ (Indices)</div>
+              <div class="chalk-text">
+                <div>a² = a × a &nbsp;|&nbsp; a³ = a × a × a</div>
+                <div>a<sup>m</sup> × a<sup>n</sup> = a<sup>m+n</sup> &nbsp;|&nbsp; a<sup>m</sup> ÷ a<sup>n</sup> = a<sup>m−n</sup></div>
+                <div>a⁰ = 1</div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">C. ឫសការេ &amp; D. សមីការ</div>
+              <div class="chalk-text">
+                <div><span class="sqrt">√<span class="sqrt-body">a</span></span> = b (បើ b² = a) &nbsp;|&nbsp; <span class="sqrt">√<span class="sqrt-body">144</span></span> = 12</div>
+                <div>ax + b = c ⇒ x = <span class="frac"><span class="num">c − b</span><span class="den">a</span></span></div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">E. ស្ថិតិ &amp; F. មុំ (Angles)</div>
+              <div class="chalk-text">
+                <div>Mean = <span class="frac"><span class="num">∑x</span><span class="den">n</span></span> , Range = Maximum − Minimum</div>
+                <div>Median = តម្លៃកណ្ដាល , Mode = តម្លៃកើតឡើងញឹកញាប់បំផុត</div>
+                <div>មុំលើបន្ទាត់ត្រង់ = 180° , មុំជុំវិញចំណុច = 360° , A + B + C = 180°</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Grade 7 -->
+        <section data-section="g7" class="grade-sec hidden">
+          <div class="sec-header">
+            <h2 class="chalk-yellow">៤. ថ្នាក់ទី៧ — Grade 7</h2>
+            <span class="chalk-cyan">ក្ដាខៀន Digital</span>
+          </div>
+          <div class="grid-2">
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">A. Algebra (ពិជគណិត)</div>
+              <div class="chalk-text">
+                <div>ax + bx = (a + b)x</div>
+                <div>a(b + c) = ab + ac</div>
+                <div>(a + b)² = a² + 2ab + b²</div>
+                <div>(a − b)² = a² − 2ab + b²</div>
+                <div>a² − b² = (a − b)(a + b)</div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">B. Linear Equation &amp; C. Inequalities</div>
+              <div class="chalk-text">
+                <div>ax + b = c ⇒ x = <span class="frac"><span class="num">c − b</span><span class="den">a</span></span></div>
+                <div>x + 5 &gt; 10 ⇒ x &gt; 5</div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">D. Coordinate Geometry</div>
+              <div class="chalk-text">
+                <div>Gradient: m = <span class="frac"><span class="num">y₂ − y₁</span><span class="den">x₂ − x₁</span></span></div>
+                <div>Distance: d = <span class="sqrt">√<span class="sqrt-body">(x₂ − x₁)² + (y₂ − y₁)²</span></span></div>
+                <div>Midpoint: M = (<span class="frac"><span class="num">x₁ + x₂</span><span class="den">2</span></span> , <span class="frac"><span class="num">y₁ + y₂</span><span class="den">2</span></span>)</div>
+              </div>
+            </div>
+
+            <div class="chalk-card">
+              <div class="card-title chalk-cyan">E. Probability &amp; F. Financial Math</div>
+              <div class="chalk-text">
+                <div>P(A) = <span class="frac"><span class="num">n(A)</span><span class="den">n(S)</span></span> , P(A') = 1 − P(A)</div>
+                <div>Profit = SP − CP , Loss = CP − SP</div>
+                <div>Profit% = <span class="frac"><span class="num">Profit</span><span class="den">CP</span></span> × 100% , Discount = Original × <span class="frac"><span class="num">Discount%</span><span class="den">100</span></span></div>
+                <div>I = Prt , A = P(1 + rt)</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Summary 22 Table -->
+        <section data-section="summary" class="grade-sec hidden">
+          <div class="sec-header">
+            <h2 class="chalk-yellow">៥. តារាងរូបមន្តសំខាន់ៗសម្រាប់ចងចាំ (២២ រូបមន្ត)</h2>
+            <span class="chalk-cyan">G4 – G7</span>
+          </div>
+          <div class="chalk-card table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>លេខ</th>
+                  <th>រូបមន្ត</th>
+                  <th>កម្រិត</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td>a + b</td><td>G4</td></tr>
+                <tr><td>2</td><td>a − b</td><td>G4</td></tr>
+                <tr><td>3</td><td>a × b</td><td>G4</td></tr>
+                <tr><td>4</td><td>a ÷ b</td><td>G4</td></tr>
+                <tr><td>5</td><td><span class="frac"><span class="num">a</span><span class="den">b</span></span> + <span class="frac"><span class="num">c</span><span class="den">d</span></span></td><td>G4</td></tr>
+                <tr><td>6</td><td>A = a²</td><td>G4</td></tr>
+                <tr><td>7</td><td>A = LW</td><td>G4</td></tr>
+                <tr><td>8</td><td>A = <span class="frac"><span class="num">1</span><span class="den">2</span></span>bh</td><td>G5</td></tr>
+                <tr><td>9</td><td>P = <span class="frac"><span class="num">Part</span><span class="den">Total</span></span> × 100%</td><td>G5</td></tr>
+                <tr><td>10</td><td>Mean = <span class="frac"><span class="num">∑x</span><span class="den">n</span></span></td><td>G5</td></tr>
+                <tr><td>11</td><td>V = <span class="frac"><span class="num">D</span><span class="den">T</span></span></td><td>G5</td></tr>
+                <tr><td>12</td><td>V = LWH</td><td>G5</td></tr>
+                <tr><td>13</td><td>a<sup>m</sup>a<sup>n</sup> = a<sup>m+n</sup></td><td>G6</td></tr>
+                <tr><td>14</td><td><span class="sqrt">√<span class="sqrt-body">a</span></span> = b</td><td>G6</td></tr>
+                <tr><td>15</td><td>ax + b = c</td><td>G6</td></tr>
+                <tr><td>16</td><td>A + B + C = 180°</td><td>G6</td></tr>
+                <tr><td>17</td><td>a(b + c) = ab + ac</td><td>G7</td></tr>
+                <tr><td>18</td><td>a² − b² = (a − b)(a + b)</td><td>G7</td></tr>
+                <tr><td>19</td><td>m = <span class="frac"><span class="num">y₂ − y₁</span><span class="den">x₂ − x₁</span></span></td><td>G7</td></tr>
+                <tr><td>20</td><td>P(A) = <span class="frac"><span class="num">n(A)</span><span class="den">n(S)</span></span></td><td>G7</td></tr>
+                <tr><td>21</td><td>Profit = SP − CP</td><td>G7</td></tr>
+                <tr><td>22</td><td>I = Prt</td><td>G7</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll("#gradeTabs button[data-grade]");
+    const sections = document.querySelectorAll(".grade-sec");
+    const canvas = document.getElementById("chalkCanvas");
+    const boardWrap = document.getElementById("boardWrap");
+    const drawToggle = document.getElementById("drawToggle");
+    const clearBoard = document.getElementById("clearBoard");
+    const colorBtns = document.querySelectorAll(".chalk-color");
+    const ctx = canvas.getContext("2d");
+
+    let drawingEnabled = false;
+    let isDrawing = false;
+    let chalkColor = "#f4f7f2";
+
+    function resizeCanvas() {
+      const rect = boardWrap.getBoundingClientRect();
+      const prevW = canvas.width;
+      const prevH = canvas.height;
+      let snapshot = null;
+      if (prevW > 0 && prevH > 0) {
+        snapshot = ctx.getImageData(0, 0, prevW, prevH);
+      }
+      canvas.width = Math.max(1, Math.floor(rect.width));
+      canvas.height = Math.max(1, Math.floor(rect.height));
+      if (snapshot) {
+        ctx.putImageData(snapshot, 0, 0);
+      }
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    setTimeout(resizeCanvas, 40);
+
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = btn.dataset.grade;
+        tabs.forEach((b) => b.classList.remove("active-tab"));
+        btn.classList.add("active-tab");
+        sections.forEach((sec) => {
+          sec.classList.toggle("hidden", g !== "all" && sec.dataset.section !== g);
+        });
+        setTimeout(resizeCanvas, 20);
+      });
+    });
+
+    drawToggle.addEventListener("click", () => {
+      drawingEnabled = !drawingEnabled;
+      canvas.style.pointerEvents = drawingEnabled ? "auto" : "none";
+      canvas.style.cursor = drawingEnabled ? "crosshair" : "default";
+      drawToggle.textContent = drawingEnabled ? "✏️ សរសេរដីស (On)" : "✏️ សរសេរដីស (Off)";
+      drawToggle.classList.toggle("draw-active", drawingEnabled);
+    });
+
+    colorBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        chalkColor = btn.dataset.color;
+        colorBtns.forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+      });
+    });
+
+    clearBoard.addEventListener("click", () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    function startDraw(e) {
+      if (!drawingEnabled) return;
+      isDrawing = true;
+      const p = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.strokeStyle = chalkColor;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.shadowBlur = 3;
+      ctx.shadowColor = chalkColor;
+    }
+
+    function moveDraw(e) {
+      if (!drawingEnabled || !isDrawing) return;
+      e.preventDefault();
+      const p = getPos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    function endDraw() {
+      isDrawing = false;
+    }
+
+    canvas.addEventListener("mousedown", startDraw);
+    canvas.addEventListener("mousemove", moveDraw);
+    window.addEventListener("mouseup", endDraw);
+    canvas.addEventListener("touchstart", startDraw, { passive: false });
+    canvas.addEventListener("touchmove", moveDraw, { passive: false });
+    window.addEventListener("touchend", endDraw);
+  </script>
+</body>
+</html>
