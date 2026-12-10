@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(url.pathname);
 
   if (req.method === "GET" && pathname === "/api/health") {
-    const body = JSON.stringify({ ok: true, port: PORT, captureDisabled: true });
+    const body = JSON.stringify({ ok: true, port: PORT, app: "digital-math-chalkboard" });
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Length": Buffer.byteLength(body),
@@ -63,5 +63,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`AI Magic Gesture Studio (No-Capture) running at http://localhost:${PORT}`);
+  console.log(`Digital Math Chalkboard running at http://localhost:${PORT}`);
 });
